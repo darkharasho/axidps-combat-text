@@ -1,0 +1,170 @@
+<!doctype html>
+<meta charset="utf-8">
+<script src="/_sdk/axidps.js"></script>
+<script src="sct.js"></script>
+<style>
+  /* Drawn straight over the game, so fixed bright colours with a dark outline read on any theme. */
+  body { position: relative; overflow: hidden; pointer-events: none; margin: 0; }
+  .lane { position: absolute; top: 0; bottom: 0; }
+  .l { position: absolute; bottom: 0; white-space: nowrap; font-weight: 700; line-height: 1.15;
+    font-size: var(--fz); color: #fff; will-change: transform, opacity;
+    text-shadow: 0 0 2px #000, 0 0 3px #000, 1px 1px 1px #000; }
+  .side-in .l { right: 0; text-align: right; transform-origin: right bottom; }
+  .side-out .l { left: 0; text-align: left; transform-origin: left bottom; }
+  .side-all .l { left: 0; right: 0; text-align: center; transform-origin: center bottom; }
+  .l .n { font-size: .68em; font-weight: 600; opacity: .9; margin: 0 .35em; }
+  .l .tag { font-size: .7em; letter-spacing: .04em; text-transform: uppercase; margin: 0 .35em; }
+  .l.crit { font-size: calc(var(--fz) * 1.35); color: #ffd24a; }
+  .l.condi { color: #e0a6ff; }
+  .l.in { color: #ff5a5a; }
+  .l.in.crit { color: #ff3b3b; }
+  .l.in.condi { color: #ff8a5c; }
+  .l.heal { color: #6be675; }
+  .l.barrier { color: #8fd8ff; }
+  .l.avoided { color: #d0d4dc; font-size: calc(var(--fz) * .9); }
+  #msg { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; color: #fff;
+    text-shadow: 0 0 2px #000, 0 0 3px #000; }
+</style>
+<div id="root"></div>
+<script>
+  "use strict";
+  const CT = window.combatText;
+  const root = document.getElementById("root");
+  const SPEED = {Slow: 3000, Normal: 2000, Fast: 1300};
+  const ANCHOR = {Higher: 0.45, Middle: 0.55, Lower: 0.65};
+
+  let settings = {}, textScale = 1, screen = null, ok = false;
+  let geo = null, lanes = {}, items = [], frame = 0, placed = "";
+  const ct = CT.create();
+
+  const on = (k, d) => settings[k] === undefined ? d : settings[k] !== false;
+  const opt = (k, d) => settings[k] === undefined || settings[k] === null ? d : settings[k];
+
+  // Sizes in game pixels for the current settings and the player's text size.
+  function geometry() {
+    const size = Math.min(200, Math.max(50, Number(opt("size", 100)) || 100));
+    const s = size / 100 * textScale;
+    const sides = opt("layout", "Sides") !== "Above";
+    const laneW = Math.round(300 * s), mid = Math.round(170 * s);
+    const W = Math.min(1000, sides ? laneW * 2 + mid : Math.round(440 * s));
+    const H = Math.min(1000, Math.round(340 * s));
+    const fz = Math.round(22 * s);
+    const dur = SPEED[opt("speed", "Normal")] || SPEED.Normal;
+    const travel = H - fz * 2;
+    return {sides, laneW: sides ? Math.round((W - mid) / 2) : W, mid, W, H, fz, dur, travel,
+      gapMs: Math.round(dur * fz * 1.5 / travel)};
+  }
+
+  function build() {
+    geo = geometry();
+    for (const it of items) it.el.remove();
+    items = [];
+    root.innerHTML = "";
+    document.body.style.width = geo.W + "px";
+    document.body.style.height = geo.H + "px";
+    document.body.style.setProperty("--fz", geo.fz + "px");
+    lanes = {};
+    const mk = (name, left) => {
+      const d = document.createElement("div");
+      d.className = "lane side-" + name;
+      d.style.left = left + "px";
+      d.style.width = geo.laneW + "px";
+      root.appendChild(d);
+      lanes[name] = d;
+    };
+    if (geo.sides) { mk("in", 0); mk("out", geo.laneW + geo.mid); } else mk("all", 0);
+    ct.set({
+      outDamage: on("out-damage", true), inDamage: on("in-damage", true),
+      healOut: on("heal-out", true), healIn: on("heal-in", true), condi: on("condi", true),
+      pets: on("pets", true), avoided: on("avoided", true), merge: on("merge", true),
+      min: Math.max(0, Number(opt("min", 0)) || 0), layout: geo.sides ? "sides" : "above", gapMs: geo.gapMs,
+    });
+    place();
+  }
+
+  // Bottom of the text at the chosen height on screen, centred across it.
+  function place() {
+    if (!screen || !geo || typeof axidps.window.place !== "function") return;
+    const a = ANCHOR[opt("height", "Middle")] || ANCHOR.Middle;
+    const x = Math.round((screen.w - geo.W) / 2), y = Math.max(0, Math.round(screen.h * a - geo.H));
+    const k = x + "," + y;
+    if (k === placed) return;
+    placed = k;
+    axidps.window.place(x, y);
+  }
+
+  function lineText(it) { it.num.textContent = CT.text(it.s); }
+
+  function spawn(s) {
+    const lane = lanes[s.lane];
+    if (!lane) return;
+    const el = document.createElement("div");
+    el.className = "l " + s.dir + " " + s.kind;
+    const num = document.createElement("span");
+    const parts = [num];
+    if (s.tag) { const t = document.createElement("span"); t.className = "tag"; t.textContent = s.tag; parts.push(t); }
+    if (on("names", true) && s.name && s.kind !== "avoided") {
+      const n = document.createElement("span"); n.className = "n"; n.textContent = s.name; parts.push(n);
+    }
+    // Incoming lines sit on the left, so their name goes first and the number stays by the middle.
+    if (s.lane === "in") parts.reverse();
+    for (const p of parts) el.appendChild(p);
+    // A small stagger so lines in a row don't sit on one edge.
+    const nudge = Math.round(((s.id % 3) - 1) * geo.fz * 0.5);
+    if (s.lane === "in") el.style.right = Math.max(0, nudge + geo.fz * 0.5) + "px";
+    else if (s.lane === "out") el.style.left = Math.max(0, nudge + geo.fz * 0.5) + "px";
+    lane.appendChild(el);
+    const it = {s, el, num, born: Date.now(), bump: 0};
+    lineText(it);
+    items.push(it);
+  }
+
+  function step() {
+    frame = 0;
+    const now = Date.now();
+    const r = ct.tick(now);
+    for (const s of r.spawn) spawn(s);
+    for (const u of r.update) {
+      const it = items.find(i => i.s.id === u.id);
+      if (it) { it.s.value = u.value; it.s.count = u.count; it.bump = now; lineText(it); }
+    }
+    const keep = [];
+    for (const it of items) {
+      const age = now - it.born, p = age / geo.dur;
+      if (p >= 1) { it.el.remove(); continue; }
+      const y = Math.round(p * geo.travel);
+      const pop = it.s.kind === "crit" && age < 160 ? 1.3 - 0.3 * age / 160
+        : now - it.bump < 140 ? 1.18 - 0.18 * (now - it.bump) / 140 : 1;
+      it.el.style.transform = `translateY(${-y}px) scale(${pop.toFixed(3)})`;
+      it.el.style.opacity = p < 0.7 ? "1" : (1 - (p - 0.7) / 0.3).toFixed(3);
+      keep.push(it);
+    }
+    items = keep;
+    if (items.length || ct.busy()) loop();
+  }
+
+  function loop() {
+    if (frame) return;
+    frame = (window.requestAnimationFrame || (f => setTimeout(f, 16)))(step) || 1;
+  }
+
+  axidps.on("settings", s => { settings = s || {}; if (ok) build(); });
+  axidps.on("look", l => {
+    const t = l && Number(l.textScale);
+    if (t > 0 && t !== textScale) { textScale = t; if (ok) build(); }
+  });
+  axidps.on("game", g => {
+    if (g && g.screen && g.screen.w > 0 && g.screen.h > 0) { screen = g.screen; place(); }
+  });
+  axidps.on("combat", b => { if (!ok) return; ct.ingest(b, Date.now()); loop(); });
+  axidps.ready(() => {
+    const ev = axidps.events || [];
+    if (!ev.includes("combat") || typeof axidps.window.show !== "function") {
+      root.innerHTML = `<p id="msg">Combat Text needs a newer AxiDPS.</p>`;
+      return;
+    }
+    ok = true;
+    build();
+    axidps.window.show();
+  });
+</script>

@@ -1,0 +1,30 @@
+{
+  "id": "darkharasho.combat-text",
+  "name": "Combat Text",
+  "version": "0.1.0",
+  "author": "darkharasho",
+  "summary": "Scrolling damage and healing numbers",
+  "api": 1,
+  "permissions": ["combat", "game"],
+  "windows": [
+    {"id": "text", "title": "Combat Text", "entry": "window.html", "popup": true,
+     "description": "damage and healing scrolling up beside your character",
+     "icon": "activity",
+     "settings": [
+       {"key": "out-damage", "type": "toggle", "label": "Damage you deal", "default": true},
+       {"key": "in-damage", "type": "toggle", "label": "Damage you take", "default": true},
+       {"key": "heal-out", "type": "toggle", "label": "Healing you give", "default": true},
+       {"key": "heal-in", "type": "toggle", "label": "Healing you get", "default": true},
+       {"key": "condi", "type": "toggle", "label": "Condition damage", "default": true},
+       {"key": "pets", "type": "toggle", "label": "Your pets and minions", "default": true},
+       {"key": "avoided", "type": "toggle", "label": "Blocks, evades and misses", "default": true},
+       {"key": "names", "type": "toggle", "label": "Skill names", "default": true},
+       {"key": "merge", "type": "toggle", "label": "Merge repeat hits", "default": true},
+       {"key": "min", "type": "number", "label": "Hide numbers below", "min": 0, "max": 20000, "step": 100, "default": 0},
+       {"key": "layout", "type": "choice", "label": "Layout", "options": ["Sides", "Above"], "default": "Sides"},
+       {"key": "height", "type": "choice", "label": "Height", "options": ["Higher", "Middle", "Lower"], "default": "Middle"},
+       {"key": "size", "type": "number", "label": "Text size (%)", "min": 50, "max": 200, "step": 10, "default": 100},
+       {"key": "speed", "type": "choice", "label": "Scroll speed", "options": ["Slow", "Normal", "Fast"], "default": "Normal"}
+     ]}
+  ]
+}
