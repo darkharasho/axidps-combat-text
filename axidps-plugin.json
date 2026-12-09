@@ -1,12 +1,13 @@
 {
   "id": "darkharasho.combat-text",
   "name": "Combat Text",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "darkharasho",
   "summary": "Scrolling damage and healing numbers",
   "api": 1,
   "permissions": ["combat", "game"],
   "network": ["api.guildwars2.com", "render.guildwars2.com"],
+  "channels": ["darkharasho.combat-text"],
   "windows": [
     {"id": "text", "title": "Combat Text", "entry": "window.html", "popup": true,
      "description": "damage and healing scrolling up beside your character",
@@ -27,6 +28,8 @@
        {"key": "height", "type": "choice", "label": "Height", "options": ["Higher", "Middle", "Lower"], "default": "Middle"},
        {"key": "size", "type": "number", "label": "Text size (%)", "min": 50, "max": 200, "step": 10, "default": 100},
        {"key": "speed", "type": "choice", "label": "Scroll speed", "options": ["Slow", "Normal", "Fast"], "default": "Normal"}
-     ]}
+     ]},
+    {"id": "filters", "title": "Skill filters", "entry": "filters.html", "in": "hub",
+     "description": "choose which skills show", "icon": "sliders"}
   ]
 }

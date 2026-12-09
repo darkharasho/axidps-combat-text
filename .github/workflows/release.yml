@@ -33,7 +33,7 @@ jobs:
         run: node --test
 
       - name: Zip the plugin
-        run: zip -X -q -r combat-text.zip axidps-plugin.json README.md LICENSE window.html sct.js icons.js
+        run: zip -X -q -r combat-text.zip axidps-plugin.json README.md LICENSE window.html filters.html sct.js icons.js
 
       - name: Attach it to the release
         env:

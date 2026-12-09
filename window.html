@@ -35,6 +35,8 @@
   const root = document.getElementById("root");
   const SPEED = {Slow: 3000, Normal: 2000, Fast: 1300};
   const ANCHOR = {Higher: 0.45, Middle: 0.55, Lower: 0.65};
+  // The hub page's skill filters arrive on this channel; a copy is kept in this window's settings.
+  const CHANNEL = "darkharasho.combat-text";
 
   let settings = {}, textScale = 1, screen = null, ok = false;
   let geo = null, lanes = {}, items = [], frame = 0, placed = "";
@@ -106,6 +108,7 @@
       healOut: on("heal-out", true), healIn: on("heal-in", true), condi: on("condi", true),
       pets: on("pets", true), avoided: on("avoided", true), merge: on("merge", true),
       min: Math.max(0, Number(opt("min", 0)) || 0), layout: geo.sides ? "sides" : "above", gapMs: geo.gapMs,
+      filters: settings.filters || null,
     });
     place();
   }
@@ -186,6 +189,15 @@
   axidps.on("game", g => {
     if (g && g.screen && g.screen.w > 0 && g.screen.h > 0) { screen = g.screen; place(); }
   });
+  axidps.on("channel", m => {
+    if (!m || m.channel !== CHANNEL || !m.data || !m.data.filters) return;
+    const next = CT.cleanFilters(m.data.filters);
+    if (JSON.stringify(next) === JSON.stringify(CT.cleanFilters(settings.filters))) return;
+    // Kept in this window's settings too, so the filters apply from the start next time.
+    settings = Object.assign({}, settings, {filters: next});
+    axidps.settings.set(Object.assign({}, axidps.settings.get(), {filters: next}));
+    if (ok) build();
+  });
   axidps.on("combat", b => { if (!ok) return; ct.ingest(b, Date.now()); loop(); });
   axidps.ready(() => {
     const ev = axidps.events || [];
@@ -196,5 +208,6 @@
     ok = true;
     build();
     axidps.window.show();
+    if (typeof axidps.send === "function") axidps.send(CHANNEL, {want: true});
   });
 </script>

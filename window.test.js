@@ -194,3 +194,28 @@ test("an older AxiDPS without condition icons still shows the text", () => {
   w.run(700);
   assert.deepStrictEqual(w.parts(), [["120", "Bleeding"]]);
 });
+
+test("asks the filters page for the filters, then applies and keeps what comes back", () => {
+  const sent = [], saved = [];
+  let store = {};
+  const w = load({}, 1, {axidps: {
+    send(c, d) { sent.push([c, d]); },
+    settings: {get: () => Object.assign({}, store), set(o) { store = o; saved.push(o); }},
+  }});
+  w.start();
+  assert.strictEqual(JSON.stringify(sent), JSON.stringify([["darkharasho.combat-text", {want: true}]]));
+  const filters = {"out-damage": {mode: "hide", skills: [{id: 100}]}};
+  w.emit("channel", {channel: "darkharasho.combat-text", from: "darkharasho.combat-text", data: {filters}});
+  assert.strictEqual(saved.length, 1);
+  assert.strictEqual(JSON.stringify(saved[0].filters["out-damage"]), JSON.stringify({mode: "hide", skills: [{id: 100}]}));
+  // The same filters again change nothing.
+  w.emit("settings", store);
+  w.emit("channel", {channel: "darkharasho.combat-text", data: {filters}});
+  assert.strictEqual(saved.length, 1);
+  w.emit("combat", batch([
+    {type: "strike", src: 1, dst: 20, skill: 100, value: 500, result: "normal", t: 0},
+    {type: "strike", src: 1, dst: 20, skill: 101, value: 700, result: "normal", t: 0},
+  ]));
+  w.run(1500);
+  assert.deepStrictEqual(w.lines().map(l => l[2].replace(/\D/g, "")), ["700"]);
+});

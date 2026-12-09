@@ -20,8 +20,68 @@
 
   const DEFAULTS = {
     outDamage: true, inDamage: true, healOut: true, healIn: true, condi: true, pets: true,
-    avoided: true, merge: true, min: 0, layout: "sides", gapMs: 170,
+    avoided: true, merge: true, min: 0, layout: "sides", gapMs: 170, filters: null,
   };
+
+  // The four kinds of event a skill filter can apply to, and the option that switches each off.
+  const CATS = ["in-damage", "out-damage", "heal-in", "heal-out"];
+  const OPT = {"in-damage": "inDamage", "out-damage": "outDamage", "heal-in": "healIn", "heal-out": "healOut"};
+  const MODES = ["all", "only", "hide"];
+  // Per kind of event: skills at most, and characters per name.
+  const FILTER_MAX = 30, NAME_MAX = 60;
+
+  // Which kind of event `ev` is for the player `me`, or null when it isn't theirs. Conditions and
+  // blocked strikes count as damage. With `pets`, the player's pets and minions count as them.
+  function category(ev, agents, me, pets) {
+    if (!ev || !me) return null;
+    const mine = id => id === me || (pets && id !== 0 && agents && agents[id] && agents[id].master === me);
+    if (ev.type === "strike" || ev.type === "condi") {
+      if (mine(ev.src) && ev.dst !== me) return "out-damage";
+      if (ev.dst === me && !mine(ev.src)) return "in-damage";
+      return null;
+    }
+    if (ev.type === "heal") {
+      if (ev.dst === me) return "heal-in";
+      if (mine(ev.src)) return "heal-out";
+    }
+    return null;
+  }
+
+  // A skill typed by the player: a number is a skill ID, anything else a name. null if empty.
+  function entry(text) {
+    const t = String(text == null ? "" : text).trim().slice(0, NAME_MAX);
+    if (!t) return null;
+    return /^\d{1,9}$/.test(t) ? {id: Number(t)} : {name: t};
+  }
+
+  const sameEntry = (a, b) => a.id != null ? a.id === b.id : b.id == null && a.name.toLowerCase() === b.name.toLowerCase();
+
+  // Stored filters made safe: every kind present, a known mode, at most FILTER_MAX skills
+  // (no repeats), each an ID or a name.
+  function cleanFilters(raw) {
+    const out = {};
+    for (const c of CATS) {
+      const f = raw && typeof raw === "object" && raw[c] && typeof raw[c] === "object" ? raw[c] : {};
+      const skills = [];
+      for (const s of Array.isArray(f.skills) ? f.skills : []) {
+        if (skills.length >= FILTER_MAX) break;
+        const e = s && Number.isInteger(s.id) && s.id > 0 ? {id: s.id}
+          : s && typeof s.name === "string" ? entry(s.name) : null;
+        if (e && !skills.some(k => sameEntry(k, e))) skills.push(e);
+      }
+      out[c] = {mode: MODES.includes(f.mode) ? f.mode : "all", skills};
+    }
+    return out;
+  }
+
+  // Whether a skill's events of kind `cat` show under `filters` (cleaned or raw; null shows all).
+  function passes(filters, cat, skill, name) {
+    const f = filters && filters[cat];
+    if (!f || f.mode === "all" || !Array.isArray(f.skills)) return true;
+    const n = String(name || "").toLowerCase();
+    const hit = f.skills.some(s => s && (s.id != null ? s.id === skill : n !== "" && String(s.name).toLowerCase() === n));
+    return f.mode === "only" ? hit : !hit;
+  }
 
   function create(opts) {
     let o = Object.assign({}, DEFAULTS, opts || {});
@@ -37,49 +97,36 @@
 
     // One event as a line, or null. `me` is the player's agent id.
     function classify(ev, agents, skills, me) {
-      const mine = id => id === me || (o.pets && id !== 0 && agents[id] && agents[id].master === me);
-      const name = id => (skills && skills[id]) || "";
+      const cat = category(ev, agents, me, o.pets);
+      if (!cat || !o[OPT[cat]]) return null;
+      const dir = cat === "out-damage" || cat === "heal-out" ? "out" : "in";
+      const skillName = (skills && skills[ev.skill]) || "";
+      if (!passes(o.filters, cat, ev.skill, skillName)) return null;
+      const line = (kind, value) => ({dir, kind, value, skill: ev.skill, name: skillName});
       const t = ev.type;
       if (t === "strike") {
         const r = ev.result;
-        let dir;
-        if (mine(ev.src) && ev.dst !== me) dir = "out";
-        else if (ev.dst === me && !mine(ev.src)) dir = "in";
-        else return null;
-        if (dir === "out" ? !o.outDamage : !o.inDamage) return null;
         if (AVOIDED[r]) {
           if (!o.avoided) return null;
-          return {dir, kind: "avoided", value: 0, word: AVOIDED[r], skill: ev.skill, name: name(ev.skill)};
+          return Object.assign(line("avoided", 0), {word: AVOIDED[r]});
         }
         if (r !== "normal" && r !== "crit" && r !== "glance" && r !== "kill" && r !== "down") return null;
         if (!(ev.value > 0)) return null;
-        const line = {dir, kind: r === "crit" ? "crit" : "hit", value: ev.value, skill: ev.skill, name: name(ev.skill)};
-        if (r === "kill") line.tag = "Killed";
-        if (r === "down") line.tag = "Downed";
-        return line;
+        const l = line(r === "crit" ? "crit" : "hit", ev.value);
+        if (r === "kill") l.tag = "Killed";
+        if (r === "down") l.tag = "Downed";
+        return l;
       }
       if (t === "condi") {
         if (!o.condi || !(ev.value > 0)) return null;
-        let dir;
-        if (mine(ev.src) && ev.dst !== me) dir = "out";
-        else if (ev.dst === me && !mine(ev.src)) dir = "in";
-        else return null;
-        if (dir === "out" ? !o.outDamage : !o.inDamage) return null;
-        return {dir, kind: "condi", value: ev.value, skill: ev.skill, name: name(ev.skill)};
+        return line("condi", ev.value);
       }
-      if (t === "heal") {
-        let dir;
-        if (ev.dst === me) dir = "in";
-        else if (mine(ev.src)) dir = "out";
-        else return null;
-        if (dir === "out" ? !o.healOut : !o.healIn) return null;
-        const barrier = Math.max(0, ev.barrier || 0), heal = Math.max(0, (ev.value || 0) - barrier);
-        const out = [];
-        if (heal > 0) out.push({dir, kind: "heal", value: heal, skill: ev.skill, name: name(ev.skill)});
-        if (barrier > 0) out.push({dir, kind: "barrier", value: barrier, skill: ev.skill, name: name(ev.skill)});
-        return out.length ? out : null;
-      }
-      return null;
+      // A heal.
+      const barrier = Math.max(0, ev.barrier || 0), heal = Math.max(0, (ev.value || 0) - barrier);
+      const out = [];
+      if (heal > 0) out.push(line("heal", heal));
+      if (barrier > 0) out.push(line("barrier", barrier));
+      return out.length ? out : null;
     }
 
     // A batch of the combat feed, arriving at `now` (page ms).
@@ -157,6 +204,7 @@
     function set(next) {
       const layout = o.layout;
       o = Object.assign({}, DEFAULTS, next || {});
+      if (o.filters) o.filters = cleanFilters(o.filters);
       if (o.layout !== layout) reset();
     }
 
@@ -177,7 +225,7 @@
     return sign + num(s.value) + (s.count > 1 ? " x" + s.count : "");
   }
 
-  const api = {create, num, text, SPREAD_MS, LIVE_MS, QUEUE_MAX};
+  const api = {create, num, text, category, entry, cleanFilters, passes, CATS, FILTER_MAX, NAME_MAX, SPREAD_MS, LIVE_MS, QUEUE_MAX};
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.combatText = api;
 })(this);

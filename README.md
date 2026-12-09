@@ -46,6 +46,23 @@ On the plugin's page in the hub:
 - **Text size (%)**: on top of AxiDPS's own text size.
 - **Scroll speed**: **Slow**, **Normal** or **Fast**.
 
+### Skill filters
+
+Under the settings on the plugin's page, **Skill filters** chooses which skills show, separately
+for **Damage you take**, **Damage you deal**, **Healing you get** and **Healing you give**:
+
+- **All skills** (the default): no filtering.
+- **Only these**: just the skills in the list. Until you add one, nothing shows for that kind.
+- **All but these**: everything except the skills in the list.
+
+Type a skill's name (any capitals) or its ID and press **Add**, or click one of the skills under
+**Seen lately**, the ones that recently hit or healed you. Damage covers condition ticks and blocks
+too, so a condition such as **Bleeding** can be filtered by name. Your pets' and minions' skills
+follow your own filters. Click a skill in the list to take it out. Up to 30 skills per kind.
+
+For example, to see only the wells that hit you, set **Damage you take** to **Only these** and add
+**Well of Suffering** and **Well of Corruption**.
+
 To turn it off, switch the plugin off in the hub, or switch off its pop-up on the window's page.
 
 ### Limitations
@@ -72,6 +89,12 @@ With **Icons** on **Skills and conditions**, the plugin looks up skill icons in 
 (`api.guildwars2.com/v2/skills`, no API key) and loads them from `render.guildwars2.com`. Each skill
 is looked up once a session; the request carries only skill ids. **Conditions** and **None** make no
 requests. Condition icons ship with AxiDPS (1.1.5 and later).
+
+## Channel
+
+The filters page passes your skill filters to the pop-up on the channel
+`darkharasho.combat-text`. Only the filters go over it, never combat events. A plugin that lists
+the same channel could read them.
 
 The plugin stores nothing but its settings.
 

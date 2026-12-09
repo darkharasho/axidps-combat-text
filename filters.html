@@ -1,0 +1,213 @@
+<!doctype html>
+<meta charset="utf-8">
+<script src="/_sdk/axidps.js"></script>
+<script src="sct.js"></script>
+<style>
+  /* On the plugin's page in the hub. Colours, font and radii come from the player's theme. */
+  [hidden] { display: none !important; }
+  body { box-sizing: border-box; color: var(--text); padding: 0 0 4px; }
+  button {
+    font: inherit; line-height: calc(18px * var(--text-scale, 1)); color: var(--text);
+    background: var(--raise); border: var(--bw, 1px) solid var(--line); border-radius: var(--rs);
+    padding: 1px 8px; white-space: nowrap; cursor: pointer;
+  }
+  button:hover { border-color: var(--line-hi); color: var(--title); }
+  button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--title); }
+  input {
+    flex: 1; min-width: 0; height: calc(22px * var(--text-scale, 1)); box-sizing: border-box; padding: 0 8px;
+    font: inherit; color: var(--text); background: var(--raise); border: var(--bw, 1px) solid var(--line);
+    border-radius: var(--rs); outline: none; user-select: text; -webkit-user-select: text; cursor: text;
+  }
+  input:hover { border-color: var(--line-hi); }
+  input:focus { border-color: var(--accent); }
+  input::placeholder { color: var(--faint); opacity: 1; }
+  .intro, .note, .lab { color: var(--dim); }
+  .intro { margin: 0 0 8px; line-height: 1.4; }
+  .note { font-size: .88em; margin-top: 4px; }
+  .cat { padding: 8px 0; border-top: var(--bw, 1px) solid var(--line); }
+  .head { display: flex; align-items: center; gap: 8px; }
+  .head .t { flex: 1; color: var(--title); }
+  .group { display: flex; gap: 4px; }
+  .group button:not(.on) { background: none; color: var(--dim); }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; align-items: center; }
+  .chips button { padding: 0 7px; font-size: .88em; }
+  .chips .lab { font-size: .88em; margin-right: 2px; }
+  .seen button { background: none; color: var(--dim); }
+  .add { display: flex; gap: 4px; margin-top: 6px; }
+</style>
+<p class="intro" id="intro">Choose which skills show, for each kind of event. Type a skill's name or ID, or click one you've seen lately. Damage includes condition ticks and blocks.</p>
+<div id="cats"></div>
+<script>
+  "use strict";
+  const CT = window.combatText;
+  const CHANNEL = "darkharasho.combat-text";
+  const TITLES = {"in-damage": "Damage you take", "out-damage": "Damage you deal",
+    "heal-in": "Healing you get", "heal-out": "Healing you give"};
+  const MODES = [["all", "All skills"], ["only", "Only these"], ["hide", "All but these"]];
+  const SEEN_MAX = 10;
+
+  let filters = CT.cleanFilters(null);
+  const seen = {};      // kind -> Map key -> {id, name, at}
+  const names = {};     // skill id -> name, from the feed
+  const parts = {};     // kind -> its elements
+  let dirty = false, timer = 0;
+
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const button = (text, cls, fn) => {
+    const b = el("button", cls, text);
+    b.type = "button";
+    b.addEventListener("click", fn);
+    return b;
+  };
+  const label = s => s.id != null ? (names[s.id] ? names[s.id] + " (" + s.id + ")" : "Skill " + s.id) : s.name;
+
+  // Tell the Combat Text pop-up the current filters (it keeps a copy, so order doesn't matter).
+  function share() {
+    if (typeof axidps.send === "function") axidps.send(CHANNEL, {filters});
+  }
+
+  function save() {
+    axidps.settings.set(Object.assign({}, axidps.settings.get(), {filters}));
+    share();
+  }
+
+  function add(cat, e) {
+    if (!e) return false;
+    const f = filters[cat];
+    const next = CT.cleanFilters(Object.assign({}, filters, {[cat]: {mode: f.mode, skills: f.skills.concat([e])}}));
+    if (next[cat].skills.length === f.skills.length) return false;
+    filters = next;
+    save();
+    draw(cat);
+    return true;
+  }
+
+  function remove(cat, i) {
+    filters[cat].skills.splice(i, 1);
+    save();
+    draw(cat);
+  }
+
+  function setMode(cat, mode) {
+    if (filters[cat].mode === mode) return;
+    filters[cat].mode = mode;
+    save();
+    draw(cat);
+  }
+
+  function build() {
+    const root = document.getElementById("cats");
+    root.textContent = "";
+    for (const cat of CT.CATS) {
+      const box = el("div", "cat");
+      const head = el("div", "head");
+      head.appendChild(el("span", "t", TITLES[cat]));
+      const group = el("span", "group");
+      const modes = {};
+      for (const [m, text] of MODES) group.appendChild(modes[m] = button(text, "", () => setMode(cat, m)));
+      head.appendChild(group);
+      box.appendChild(head);
+      const body = el("div", "body");
+      const list = el("div", "chips list");
+      const empty = el("div", "note", "Nothing shows here until you add a skill.");
+      const row = el("div", "add");
+      const input = el("input");
+      input.placeholder = "Skill name or ID";
+      input.spellcheck = false;
+      input.autocomplete = "off";
+      input.setAttribute("aria-label", "Add a skill to " + TITLES[cat].toLowerCase());
+      const go = () => { if (add(cat, CT.entry(input.value))) input.value = ""; };
+      input.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+      row.appendChild(input);
+      row.appendChild(button("Add", "", go));
+      const seenRow = el("div", "chips seen");
+      body.appendChild(list); body.appendChild(empty); body.appendChild(row); body.appendChild(seenRow);
+      box.appendChild(body);
+      root.appendChild(box);
+      parts[cat] = {modes, body, list, empty, seenRow, input};
+      draw(cat);
+    }
+  }
+
+  function draw(cat) {
+    const p = parts[cat];
+    if (!p) return;
+    const f = filters[cat];
+    for (const [m] of MODES) p.modes[m].className = f.mode === m ? "on" : "";
+    p.body.hidden = f.mode === "all";
+    p.list.textContent = "";
+    f.skills.forEach((s, i) => {
+      const b = button(label(s) + " ×", "on", () => remove(cat, i));
+      b.title = "Remove";
+      p.list.appendChild(b);
+    });
+    p.empty.hidden = !(f.mode === "only" && !f.skills.length);
+    drawSeen(cat);
+  }
+
+  // Skills seen lately for this kind of event that aren't in its list, newest first.
+  function drawSeen(cat) {
+    const p = parts[cat];
+    p.seenRow.textContent = "";
+    const f = filters[cat];
+    const list = [...(seen[cat] || new Map()).values()]
+      .filter(s => !CT.passes({[cat]: {mode: "only", skills: f.skills}}, cat, s.id, s.name))
+      .sort((a, b) => b.at - a.at).slice(0, SEEN_MAX);
+    if (!list.length) { p.seenRow.hidden = true; return; }
+    p.seenRow.hidden = false;
+    p.seenRow.appendChild(el("span", "lab", "Seen lately"));
+    for (const s of list) {
+      const b = button("+ " + s.name, "", () => add(cat, CT.entry(s.name)));
+      b.title = "Add " + s.name;
+      p.seenRow.appendChild(b);
+    }
+  }
+
+  function noteSeen(batch) {
+    const agents = batch.agents || {};
+    let me = 0;
+    for (const id in agents) if (agents[id] && agents[id].me) { me = Number(id); break; }
+    if (!me) return;
+    const skills = batch.skills || {};
+    for (const id in skills) names[id] = skills[id];
+    let n = 0;
+    for (const ev of batch.events || []) {
+      const cat = CT.category(ev, agents, me, true);
+      const name = skills[ev.skill];
+      if (!cat || !name) continue;
+      const m = seen[cat] || (seen[cat] = new Map());
+      m.set(name.toLowerCase(), {id: ev.skill, name, at: ++n + Date.now() * 1000});
+      if (m.size > 60) m.delete(m.keys().next().value);
+      dirty = true;
+    }
+    // Redraw the seen chips at most once a second, and never the inputs, so typing isn't lost.
+    if (dirty && !timer) timer = setTimeout(() => {
+      timer = 0; dirty = false;
+      for (const cat of CT.CATS) if (parts[cat]) drawSeen(cat);
+    }, 1000);
+  }
+
+  axidps.on("settings", s => {
+    const next = CT.cleanFilters(s && s.filters);
+    if (JSON.stringify(next) === JSON.stringify(filters)) return;
+    filters = next;
+    for (const cat of CT.CATS) draw(cat);
+    share();
+  });
+  axidps.on("channel", m => { if (m && m.channel === CHANNEL && m.data && m.data.want) share(); });
+  axidps.on("combat", b => { if (b) noteSeen(b); });
+  axidps.ready(() => {
+    build();
+    if (typeof axidps.send !== "function") {
+      document.getElementById("intro").textContent = "Skill filters need a newer AxiDPS.";
+      document.getElementById("cats").hidden = true;
+      return;
+    }
+    share();
+  });
+</script>

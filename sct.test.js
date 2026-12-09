@@ -255,3 +255,72 @@ test("text and numbers", () => {
   assert.strictEqual(CT.text({kind: "crit", dir: "out", value: 2140, count: 3}), "2,140 x3");
   assert.strictEqual(CT.text({kind: "avoided", word: "Block", count: 2}), "Block x2");
 });
+
+test("skill filters: only these, all but these, by name or ID, per kind of event", () => {
+  const filters = {
+    "in-damage": {mode: "only", skills: [{name: "big hit"}]},
+    "out-damage": {mode: "hide", skills: [{id: 100}]},
+    "heal-out": {mode: "only", skills: [{name: "Nothing Like It"}]},
+  };
+  const ct = CT.create({filters});
+  ct.ingest(batch([
+    ev({type: "strike", src: 20, dst: 1, skill: 400, value: 900, result: "normal"}),
+    ev({type: "strike", src: 20, dst: 1, skill: 100, value: 50, result: "normal"}),
+    ev({type: "strike", src: 1, dst: 20, skill: 100, value: 1234, result: "normal"}),
+    ev({type: "condi", src: 1, dst: 20, skill: 200, value: 77}),
+    ev({type: "heal", src: 1, dst: 2, skill: 300, value: 500}),
+    ev({type: "heal", src: 2, dst: 1, skill: 300, value: 400}),
+  ]), 0);
+  const {spawn} = run(ct, 2000);
+  assert.deepStrictEqual(spawn.map(s => [s.dir, s.kind, s.name]).sort(), [
+    ["in", "heal", "Heal Burst"],
+    ["in", "hit", "Big Hit"],
+    ["out", "condi", "Bleeding"],
+  ]);
+});
+
+test("a filter also hides blocks of a filtered skill, and pets follow the player's filter", () => {
+  const ct = CT.create({filters: {"out-damage": {mode: "only", skills: [{name: "Sword Strike"}]}}});
+  ct.ingest(batch([
+    ev({type: "strike", src: 5, dst: 20, skill: 400, value: 10, result: "block"}),
+    ev({type: "strike", src: 5, dst: 20, skill: 100, value: 10, result: "block"}),
+  ]), 0);
+  assert.deepStrictEqual(run(ct, 2000).spawn.map(s => [s.word, s.name]), [["Block", "Sword Strike"]]);
+});
+
+test("category sorts events by who they're for", () => {
+  assert.strictEqual(CT.category({type: "strike", src: 1, dst: 20}, agents, 1, true), "out-damage");
+  assert.strictEqual(CT.category({type: "strike", src: 5, dst: 20}, agents, 1, false), null);
+  assert.strictEqual(CT.category({type: "condi", src: 20, dst: 1}, agents, 1, true), "in-damage");
+  assert.strictEqual(CT.category({type: "heal", src: 1, dst: 1}, agents, 1, true), "heal-in");
+  assert.strictEqual(CT.category({type: "heal", src: 5, dst: 2}, agents, 1, true), "heal-out");
+  assert.strictEqual(CT.category({type: "heal", src: 2, dst: 20}, agents, 1, true), null);
+  assert.strictEqual(CT.category({type: "buff", src: 1, dst: 20}, agents, 1, true), null);
+});
+
+test("entry reads a typed skill: digits are an ID, the rest a name", () => {
+  assert.deepStrictEqual(CT.entry(" 10545 "), {id: 10545});
+  assert.deepStrictEqual(CT.entry("Well of Suffering"), {name: "Well of Suffering"});
+  assert.strictEqual(CT.entry("   "), null);
+  assert.strictEqual(CT.entry("x".repeat(99)).name.length, CT.NAME_MAX);
+});
+
+test("cleanFilters fills every kind, drops junk and repeats, and caps the list", () => {
+  const many = Array.from({length: 80}, (_, i) => ({id: i + 1}));
+  const f = CT.cleanFilters({
+    "in-damage": {mode: "only", skills: [{name: "Well"}, {name: "WELL"}, {id: 7}, {id: 7}, {id: -1}, null, {name: ""}]},
+    "heal-in": {mode: "weird", skills: many},
+  });
+  assert.deepStrictEqual(Object.keys(f).sort(), [...CT.CATS].sort());
+  assert.deepStrictEqual(f["in-damage"], {mode: "only", skills: [{name: "Well"}, {id: 7}]});
+  assert.strictEqual(f["heal-in"].mode, "all");
+  assert.strictEqual(f["heal-in"].skills.length, CT.FILTER_MAX);
+  assert.deepStrictEqual(f["out-damage"], {mode: "all", skills: []});
+  assert.deepStrictEqual(CT.cleanFilters(null)["heal-out"], {mode: "all", skills: []});
+});
+
+test("passes: an empty 'only' list shows nothing; no filter shows everything", () => {
+  assert.strictEqual(CT.passes(null, "in-damage", 1, "x"), true);
+  assert.strictEqual(CT.passes({"in-damage": {mode: "only", skills: []}}, "in-damage", 1, "x"), false);
+  assert.strictEqual(CT.passes({"in-damage": {mode: "hide", skills: [{name: "x"}]}}, "in-damage", 1, ""), true);
+});
