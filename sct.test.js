@@ -312,15 +312,23 @@ test("cleanFilters fills every kind, drops junk and repeats, and caps the list",
     "heal-in": {mode: "weird", skills: many},
   });
   assert.deepStrictEqual(Object.keys(f).sort(), [...CT.CATS].sort());
-  assert.deepStrictEqual(f["in-damage"], {mode: "only", skills: [{name: "Well"}, {id: 7}]});
+  assert.deepStrictEqual(f["in-damage"], {mode: "only", skills: [{name: "Well"}, {id: 7}], icon: true, name: true});
   assert.strictEqual(f["heal-in"].mode, "all");
   assert.strictEqual(f["heal-in"].skills.length, CT.FILTER_MAX);
-  assert.deepStrictEqual(f["out-damage"], {mode: "all", skills: []});
-  assert.deepStrictEqual(CT.cleanFilters(null)["heal-out"], {mode: "all", skills: []});
+  assert.deepStrictEqual(f["out-damage"], {mode: "all", skills: [], icon: true, name: true});
+  assert.deepStrictEqual(CT.cleanFilters({"heal-out": {icon: false}})["heal-out"], {mode: "all", skills: [], icon: false, name: true});
 });
 
 test("passes: an empty 'only' list shows nothing; no filter shows everything", () => {
   assert.strictEqual(CT.passes(null, "in-damage", 1, "x"), true);
   assert.strictEqual(CT.passes({"in-damage": {mode: "only", skills: []}}, "in-damage", 1, "x"), false);
   assert.strictEqual(CT.passes({"in-damage": {mode: "hide", skills: [{name: "x"}]}}, "in-damage", 1, ""), true);
+});
+
+test("lineCat puts a line back under its kind of event", () => {
+  assert.strictEqual(CT.lineCat({dir: "in", kind: "crit"}), "in-damage");
+  assert.strictEqual(CT.lineCat({dir: "out", kind: "condi"}), "out-damage");
+  assert.strictEqual(CT.lineCat({dir: "out", kind: "avoided"}), "out-damage");
+  assert.strictEqual(CT.lineCat({dir: "in", kind: "barrier"}), "heal-in");
+  assert.strictEqual(CT.lineCat({dir: "out", kind: "heal"}), "heal-out");
 });

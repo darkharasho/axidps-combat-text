@@ -36,7 +36,6 @@ On the plugin's page in the hub:
   **Condition damage**: what to show.
 - **Your pets and minions**: count their hits as yours.
 - **Blocks, evades and misses**: show strikes that did no damage.
-- **Skill names**: the skill's name beside each number.
 - **Icons**: **Skills and conditions** (the default), **Conditions** (condition ticks only, with
   AxiDPS's own icons) or **None**.
 - **Merge repeat hits**: join quick repeats of one skill into one line.
@@ -46,10 +45,16 @@ On the plugin's page in the hub:
 - **Text size (%)**: on top of AxiDPS's own text size.
 - **Scroll speed**: **Slow**, **Normal** or **Fast**.
 
-### Skill filters
+### Events
 
-Under the settings on the plugin's page, **Skill filters** chooses which skills show, separately
-for **Damage you take**, **Damage you deal**, **Healing you get** and **Healing you give**:
+Under the settings on the plugin's page, **Events** sets two things separately for **Damage you
+take**, **Damage you deal**, **Healing you get** and **Healing you give**.
+
+**Show**: **Icon** and **Name** turn the skill's icon and its name on or off for that kind of
+event, so incoming damage can show just icons while outgoing heals show icons and names. The
+number always shows. (**Icons** in the settings still picks which icons exist at all.)
+
+**Which skills**:
 
 - **All skills** (the default): no filtering.
 - **Only these**: just the skills in the list. Until you add one, nothing shows for that kind.
@@ -92,8 +97,8 @@ requests. Condition icons ship with AxiDPS (1.1.5 and later).
 
 ## Channel
 
-The filters page passes your skill filters to the pop-up on the channel
-`darkharasho.combat-text`. Only the filters go over it, never combat events. A plugin that lists
+The Events page passes its choices to the pop-up on the channel
+`darkharasho.combat-text`. Only those choices go over it, never combat events. A plugin that lists
 the same channel could read them.
 
 The plugin stores nothing but its settings.

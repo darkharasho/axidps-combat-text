@@ -57,7 +57,7 @@
   const sameEntry = (a, b) => a.id != null ? a.id === b.id : b.id == null && a.name.toLowerCase() === b.name.toLowerCase();
 
   // Stored filters made safe: every kind present, a known mode, at most FILTER_MAX skills
-  // (no repeats), each an ID or a name.
+  // (no repeats), each an ID or a name, and whether its lines show the skill's icon and name.
   function cleanFilters(raw) {
     const out = {};
     for (const c of CATS) {
@@ -69,9 +69,14 @@
           : s && typeof s.name === "string" ? entry(s.name) : null;
         if (e && !skills.some(k => sameEntry(k, e))) skills.push(e);
       }
-      out[c] = {mode: MODES.includes(f.mode) ? f.mode : "all", skills};
+      out[c] = {mode: MODES.includes(f.mode) ? f.mode : "all", skills, icon: f.icon !== false, name: f.name !== false};
     }
     return out;
+  }
+
+  // The kind of event a line (from `tick`) belongs to.
+  function lineCat(s) {
+    return s.kind === "heal" || s.kind === "barrier" ? "heal-" + s.dir : s.dir + "-damage";
   }
 
   // Whether a skill's events of kind `cat` show under `filters` (cleaned or raw; null shows all).
@@ -225,7 +230,7 @@
     return sign + num(s.value) + (s.count > 1 ? " x" + s.count : "");
   }
 
-  const api = {create, num, text, category, entry, cleanFilters, passes, CATS, FILTER_MAX, NAME_MAX, SPREAD_MS, LIVE_MS, QUEUE_MAX};
+  const api = {create, num, text, category, lineCat, entry, cleanFilters, passes, CATS, FILTER_MAX, NAME_MAX, SPREAD_MS, LIVE_MS, QUEUE_MAX};
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.combatText = api;
 })(this);

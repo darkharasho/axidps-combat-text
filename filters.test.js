@@ -58,7 +58,7 @@ test("shows the four kinds of event, all skills to start, and shares the filters
     ["Damage you take", "Damage you deal", "Healing you get", "Healing you give"]);
   const take = p.cat("Damage you take");
   assert.strictEqual(p.buttons(take, "All skills")[0].className, "on");
-  assert.strictEqual(take.children[1].hidden, true);
+  assert.strictEqual(take.children[2].hidden, true);
   assert.strictEqual(p.sent[0][0], CH);
   assert.strictEqual(p.sent[0][1].filters["in-damage"].mode, "all");
 });
@@ -68,13 +68,13 @@ test("picking Only these, then typing names and IDs, saves and shares each chang
   p.start();
   const take = p.cat("Damage you take");
   p.click(take, "Only these");
-  assert.strictEqual(take.children[1].hidden, false);
+  assert.strictEqual(take.children[2].hidden, false);
   assert.ok(take.textContent.includes("Nothing shows here until you add a skill."));
   const input = p.type(take, "Well of Suffering");
   assert.strictEqual(input.value, "");
   p.type(take, "10545");
   p.type(take, "well of suffering");   // already there
-  assert.deepStrictEqual(p.store().filters["in-damage"], {mode: "only", skills: [{name: "Well of Suffering"}, {id: 10545}]});
+  assert.deepStrictEqual(p.store().filters["in-damage"], {mode: "only", skills: [{name: "Well of Suffering"}, {id: 10545}], icon: true, name: true});
   assert.deepStrictEqual(p.chips(take, "list"), ["Well of Suffering ×", "Skill 10545 ×"]);
   assert.deepStrictEqual(p.sent.at(-1)[1].filters["in-damage"].skills.length, 2);
   p.click(take, "Well of Suffering ×");
@@ -108,4 +108,18 @@ test("skills seen lately can be added with a click", () => {
   p.click(deal, "+ Bleeding");
   assert.deepStrictEqual(p.store().filters["out-damage"].skills, [{name: "Bleeding"}]);
   assert.deepStrictEqual(p.chips(deal, "seen"), ["+ Sword Strike"]);
+});
+
+test("each kind of event can show the icon, the name, both or neither", () => {
+  const p = load();
+  p.start();
+  const take = p.cat("Damage you take"), give = p.cat("Healing you give");
+  assert.strictEqual(p.buttons(take, "Icon")[0].className, "on");
+  assert.strictEqual(p.buttons(take, "Name")[0].className, "on");
+  p.click(take, "Name");
+  p.click(give, "Icon");
+  const f = p.store().filters;
+  assert.deepStrictEqual([f["in-damage"].icon, f["in-damage"].name, f["heal-out"].icon, f["heal-out"].name], [true, false, false, true]);
+  assert.strictEqual(p.buttons(take, "Name")[0].className, "");
+  assert.strictEqual(p.sent.at(-1)[1].filters["heal-out"].icon, false);
 });

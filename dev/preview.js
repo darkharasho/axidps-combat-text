@@ -1,6 +1,6 @@
 // Writes dev/preview.html: the real window with a stand-in SDK playing a made-up fight, for checking
 // the look and taking store screenshots outside the game. `node dev/preview.js`, then open the file.
-// Add ?above, ?names=0 or ?size=130 to the URL to try settings.
+// Add ?above, ?names=0 (names off everywhere) or ?size=130 to the URL to try settings.
 "use strict";
 const fs = require("fs"), path = require("path");
 const dir = path.join(__dirname, "..");
@@ -8,7 +8,7 @@ const dir = path.join(__dirname, "..");
 const sdk = `<script>
 const H = {};
 const Q = new URLSearchParams(location.search);
-const SETTINGS = {layout: Q.has("above") ? "Above" : "Sides", names: Q.get("names") !== "0",
+const SETTINGS = {layout: Q.has("above") ? "Above" : "Sides", filters: Q.get("names") === "0" ? Object.fromEntries(["in-damage", "out-damage", "heal-in", "heal-out"].map(c => [c, {name: false}])) : null,
   size: Number(Q.get("size") || 100), icons: Q.get("icons") || "Skills and conditions"};
 // The condition SVGs AxiDPS ships (from gw2-class-icons in an axidps checkout beside this repo).
 const CONDI = {736: "bleeding", 737: "burning", 723: "poisoned", 861: "confusion", 19426: "torment"};

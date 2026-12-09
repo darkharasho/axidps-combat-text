@@ -79,8 +79,8 @@ test("outgoing hits show in the right lane with the skill name; incoming on the 
   ]);
 });
 
-test("skill names can be turned off", () => {
-  const w = load({names: false});
+test("skill names can be turned off for one kind of event", () => {
+  const w = load({filters: {"out-damage": {name: false}}});
   w.start();
   w.emit("combat", batch([{seq: 1, t: 1000, type: "strike", src: 1, dst: 20, skill: 100, value: 5, result: "normal"}]));
   w.run(700);
@@ -207,7 +207,7 @@ test("asks the filters page for the filters, then applies and keeps what comes b
   const filters = {"out-damage": {mode: "hide", skills: [{id: 100}]}};
   w.emit("channel", {channel: "darkharasho.combat-text", from: "darkharasho.combat-text", data: {filters}});
   assert.strictEqual(saved.length, 1);
-  assert.strictEqual(JSON.stringify(saved[0].filters["out-damage"]), JSON.stringify({mode: "hide", skills: [{id: 100}]}));
+  assert.strictEqual(JSON.stringify(saved[0].filters["out-damage"]), JSON.stringify({mode: "hide", skills: [{id: 100}], icon: true, name: true}));
   // The same filters again change nothing.
   w.emit("settings", store);
   w.emit("channel", {channel: "darkharasho.combat-text", data: {filters}});
@@ -218,4 +218,16 @@ test("asks the filters page for the filters, then applies and keeps what comes b
   ]));
   w.run(1500);
   assert.deepStrictEqual(w.lines().map(l => l[2].replace(/\D/g, "")), ["700"]);
+});
+
+test("per kind of event: incoming damage with the icon only, outgoing heals with icon and name", () => {
+  const w = load({icons: "Conditions", filters: {"in-damage": {name: false}, "heal-out": {icon: true, name: true}}},
+    1, {axidps: {buffIcon}});
+  w.start();
+  w.emit("combat", {agents: {1: {me: true}, 2: {kind: "squad"}, 20: {kind: "player", team: 5}},
+    skills: {736: "Bleeding", 300: "Heal Burst"}, missed: 0, events: [
+      {seq: 1, t: 1000, type: "condi", src: 20, dst: 1, skill: 736, value: 120},
+      {seq: 2, t: 1000, type: "heal", src: 1, dst: 2, skill: 300, value: 400}]});
+  w.run(1500);
+  assert.deepStrictEqual(w.parts().sort(), [["+400", "Heal Burst"], ["-120", "img:/_sdk/icons/buffs/bleeding.svg"]].sort());
 });

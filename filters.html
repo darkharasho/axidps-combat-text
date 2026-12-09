@@ -33,9 +33,12 @@
   .chips button { padding: 0 7px; font-size: .88em; }
   .chips .lab { font-size: .88em; margin-right: 2px; }
   .seen button { background: none; color: var(--dim); }
+  .look { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+  .look .lab { margin-right: 4px; font-size: .92em; }
+  .look button:not(.on) { background: none; color: var(--dim); }
   .add { display: flex; gap: 4px; margin-top: 6px; }
 </style>
-<p class="intro" id="intro">Choose which skills show, for each kind of event. Type a skill's name or ID, or click one you've seen lately. Damage includes condition ticks and blocks.</p>
+<p class="intro" id="intro">For each kind of event, choose what its lines show and which skills appear. Type a skill's name or ID, or click one you've seen lately. Damage includes condition ticks and blocks.</p>
 <div id="cats"></div>
 <script>
   "use strict";
@@ -44,6 +47,7 @@
   const TITLES = {"in-damage": "Damage you take", "out-damage": "Damage you deal",
     "heal-in": "Healing you get", "heal-out": "Healing you give"};
   const MODES = [["all", "All skills"], ["only", "Only these"], ["hide", "All but these"]];
+  const LOOK = [["icon", "Icon"], ["name", "Name"]];
   const SEEN_MAX = 10;
 
   let filters = CT.cleanFilters(null);
@@ -93,6 +97,12 @@
     draw(cat);
   }
 
+  function toggle(cat, k) {
+    filters[cat][k] = !filters[cat][k];
+    save();
+    draw(cat);
+  }
+
   function setMode(cat, mode) {
     if (filters[cat].mode === mode) return;
     filters[cat].mode = mode;
@@ -112,6 +122,11 @@
       for (const [m, text] of MODES) group.appendChild(modes[m] = button(text, "", () => setMode(cat, m)));
       head.appendChild(group);
       box.appendChild(head);
+      const look = el("div", "look");
+      look.appendChild(el("span", "lab", "Show"));
+      const toggles = {};
+      for (const [k, text] of LOOK) look.appendChild(toggles[k] = button(text, "", () => toggle(cat, k)));
+      box.appendChild(look);
       const body = el("div", "body");
       const list = el("div", "chips list");
       const empty = el("div", "note", "Nothing shows here until you add a skill.");
@@ -129,7 +144,7 @@
       body.appendChild(list); body.appendChild(empty); body.appendChild(row); body.appendChild(seenRow);
       box.appendChild(body);
       root.appendChild(box);
-      parts[cat] = {modes, body, list, empty, seenRow, input};
+      parts[cat] = {modes, toggles, body, list, empty, seenRow, input};
       draw(cat);
     }
   }
@@ -139,6 +154,11 @@
     if (!p) return;
     const f = filters[cat];
     for (const [m] of MODES) p.modes[m].className = f.mode === m ? "on" : "";
+    for (const [k, text] of LOOK) {
+      p.toggles[k].className = f[k] ? "on" : "";
+      p.toggles[k].setAttribute("aria-pressed", f[k] ? "true" : "false");
+      p.toggles[k].title = (f[k] ? "Hide the skill's " : "Show the skill's ") + text.toLowerCase();
+    }
     p.body.hidden = f.mode === "all";
     p.list.textContent = "";
     f.skills.forEach((s, i) => {
@@ -204,7 +224,7 @@
   axidps.ready(() => {
     build();
     if (typeof axidps.send !== "function") {
-      document.getElementById("intro").textContent = "Skill filters need a newer AxiDPS.";
+      document.getElementById("intro").textContent = "This page needs a newer AxiDPS.";
       document.getElementById("cats").hidden = true;
       return;
     }

@@ -35,7 +35,7 @@
   const root = document.getElementById("root");
   const SPEED = {Slow: 3000, Normal: 2000, Fast: 1300};
   const ANCHOR = {Higher: 0.45, Middle: 0.55, Lower: 0.65};
-  // The hub page's skill filters arrive on this channel; a copy is kept in this window's settings.
+  // The Events page's choices arrive on this channel; a copy is kept in this window's settings.
   const CHANNEL = "darkharasho.combat-text";
 
   let settings = {}, textScale = 1, screen = null, ok = false;
@@ -53,7 +53,7 @@
   // Conditions use axidps's own condition icons; everything else the skill's icon.
   function iconFor(s) {
     const mode = opt("icons", "Skills and conditions");
-    if (mode === "None") return "";
+    if (mode === "None" || !shows(s, "icon")) return "";
     if (s.kind === "condi") return typeof axidps.buffIcon === "function" ? axidps.buffIcon(s.skill) : "";
     if (mode !== "Skills and conditions" || !skillIcons) return "";
     return skillIcons.get(s.skill);
@@ -67,6 +67,11 @@
     if (it.s.lane === "in") it.el.appendChild(img); else it.el.insertBefore(img, it.num);
   }
 
+  // Whether lines of this kind of event show the skill's icon or name (the Events page's choice).
+  const shows = (s, what) => {
+    const f = settings.filters && settings.filters[CT.lineCat(s)];
+    return !f || f[what] !== false;
+  };
   const on = (k, d) => settings[k] === undefined ? d : settings[k] !== false;
   const opt = (k, d) => settings[k] === undefined || settings[k] === null ? d : settings[k];
 
@@ -134,7 +139,7 @@
     const num = document.createElement("span");
     const parts = [num];
     if (s.tag) { const t = document.createElement("span"); t.className = "tag"; t.textContent = s.tag; parts.push(t); }
-    if (on("names", true) && s.name && s.kind !== "avoided") {
+    if (shows(s, "name") && s.name && s.kind !== "avoided") {
       const n = document.createElement("span"); n.className = "n"; n.textContent = s.name; parts.push(n);
     }
     // Incoming lines sit on the left, so their name goes first and the number stays by the middle.
