@@ -1,11 +1,12 @@
 {
   "id": "darkharasho.combat-text",
   "name": "Combat Text",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "darkharasho",
   "summary": "Scrolling damage and healing numbers",
   "api": 1,
   "permissions": ["combat", "game"],
+  "network": ["api.guildwars2.com", "render.guildwars2.com"],
   "windows": [
     {"id": "text", "title": "Combat Text", "entry": "window.html", "popup": true,
      "description": "damage and healing scrolling up beside your character",
@@ -19,6 +20,7 @@
        {"key": "pets", "type": "toggle", "label": "Your pets and minions", "default": true},
        {"key": "avoided", "type": "toggle", "label": "Blocks, evades and misses", "default": true},
        {"key": "names", "type": "toggle", "label": "Skill names", "default": true},
+       {"key": "icons", "type": "choice", "label": "Icons", "options": ["Skills and conditions", "Conditions", "None"], "default": "Skills and conditions"},
        {"key": "merge", "type": "toggle", "label": "Merge repeat hits", "default": true},
        {"key": "min", "type": "number", "label": "Hide numbers below", "min": 0, "max": 20000, "step": 100, "default": 0},
        {"key": "layout", "type": "choice", "label": "Layout", "options": ["Sides", "Above"], "default": "Sides"},

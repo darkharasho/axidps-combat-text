@@ -23,7 +23,8 @@ background, so only the numbers show.
 | Light blue | Barrier, given or received (`+`). |
 | Grey | Block, Evade, Miss, Invulnerable or Interrupted. |
 
-Each line shows the skill's name after the number. A hit that downs or kills its target says
+Each line shows the skill's icon beside the number and its name after it. Condition ticks use
+AxiDPS's own condition icons. A hit that downs or kills its target says
 **Downed** or **Killed**. When **Merge repeat hits** is on, quick repeats of one skill join into a
 single line, like `2,140 x3`, so a burst of hits stays readable.
 
@@ -36,6 +37,8 @@ On the plugin's page in the hub:
 - **Your pets and minions**: count their hits as yours.
 - **Blocks, evades and misses**: show strikes that did no damage.
 - **Skill names**: the skill's name beside each number.
+- **Icons**: **Skills and conditions** (the default), **Conditions** (condition ticks only, with
+  AxiDPS's own icons) or **None**.
 - **Merge repeat hits**: join quick repeats of one skill into one line.
 - **Hide numbers below**: skip small numbers (after merging).
 - **Layout**: **Sides** or **Above**.
@@ -63,7 +66,14 @@ To turn it off, switch the plugin off in the hub, or switch off its pop-up on th
   includes positions.
 - `game` (basic): your screen size, so the text sits centred at the chosen height.
 
-Nothing goes over the network. The plugin stores nothing but its settings.
+## Network
+
+With **Icons** on **Skills and conditions**, the plugin looks up skill icons in the public GW2 API
+(`api.guildwars2.com/v2/skills`, no API key) and loads them from `render.guildwars2.com`. Each skill
+is looked up once a session; the request carries only skill ids. **Conditions** and **None** make no
+requests. Condition icons ship with AxiDPS (1.1.5 and later).
+
+The plugin stores nothing but its settings.
 
 ## License
 

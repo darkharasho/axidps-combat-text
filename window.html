@@ -2,6 +2,7 @@
 <meta charset="utf-8">
 <script src="/_sdk/axidps.js"></script>
 <script src="sct.js"></script>
+<script src="icons.js"></script>
 <style>
   /* Drawn straight over the game, so fixed bright colours with a dark outline read on any theme. */
   body { position: relative; overflow: hidden; pointer-events: none; margin: 0; }
@@ -13,6 +14,8 @@
   .side-out .l { left: 0; text-align: left; transform-origin: left bottom; }
   .side-all .l { left: 0; right: 0; text-align: center; transform-origin: center bottom; }
   .l .n { font-size: .68em; font-weight: 600; opacity: .9; margin: 0 .35em; }
+  .l .ic { width: 1em; height: 1em; vertical-align: -.14em; margin: 0 .3em; border-radius: 2px;
+    filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 2px #000); }
   .l .tag { font-size: .7em; letter-spacing: .04em; text-transform: uppercase; margin: 0 .35em; }
   .l.crit { font-size: calc(var(--fz) * 1.35); color: #ffd24a; }
   .l.condi { color: #e0a6ff; }
@@ -36,6 +39,31 @@
   let settings = {}, textScale = 1, screen = null, ok = false;
   let geo = null, lanes = {}, items = [], frame = 0, placed = "";
   const ct = CT.create();
+
+  // Skill icons come from the GW2 API; one that arrives after its line spawned joins it then.
+  const skillIcons = window.combatIcons && typeof fetch === "function"
+    ? window.combatIcons.create(
+      url => fetch(url).then(r => r.status === 404 ? [] : r.ok ? r.json() : Promise.reject(new Error(r.status))),
+      (id, url) => { for (const it of items) if (!it.ic && it.s.skill === id && it.s.kind !== "condi") addIcon(it, url); })
+    : null;
+
+  // The icon for a line: a URL, "" for none, or undefined while a skill icon is on its way.
+  // Conditions use axidps's own condition icons; everything else the skill's icon.
+  function iconFor(s) {
+    const mode = opt("icons", "Skills and conditions");
+    if (mode === "None") return "";
+    if (s.kind === "condi") return typeof axidps.buffIcon === "function" ? axidps.buffIcon(s.skill) : "";
+    if (mode !== "Skills and conditions" || !skillIcons) return "";
+    return skillIcons.get(s.skill);
+  }
+
+  // The icon sits by the number: before it in the right and middle lanes, after it on the left.
+  function addIcon(it, url) {
+    const img = document.createElement("img");
+    img.className = "ic"; img.alt = ""; img.src = url;
+    it.ic = img;
+    if (it.s.lane === "in") it.el.appendChild(img); else it.el.insertBefore(img, it.num);
+  }
 
   const on = (k, d) => settings[k] === undefined ? d : settings[k] !== false;
   const opt = (k, d) => settings[k] === undefined || settings[k] === null ? d : settings[k];
@@ -114,8 +142,10 @@
     if (s.lane === "in") el.style.right = Math.max(0, nudge + geo.fz * 0.5) + "px";
     else if (s.lane === "out") el.style.left = Math.max(0, nudge + geo.fz * 0.5) + "px";
     lane.appendChild(el);
-    const it = {s, el, num, born: Date.now(), bump: 0};
+    const it = {s, el, num, born: Date.now(), bump: 0, ic: null};
     lineText(it);
+    const icon = iconFor(s);
+    if (icon) addIcon(it, icon);
     items.push(it);
   }
 

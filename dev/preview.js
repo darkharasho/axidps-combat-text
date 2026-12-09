@@ -9,19 +9,22 @@ const sdk = `<script>
 const H = {};
 const Q = new URLSearchParams(location.search);
 const SETTINGS = {layout: Q.has("above") ? "Above" : "Sides", names: Q.get("names") !== "0",
-  size: Number(Q.get("size") || 100)};
+  size: Number(Q.get("size") || 100), icons: Q.get("icons") || "Skills and conditions"};
+// The condition SVGs AxiDPS ships (from gw2-class-icons in an axidps checkout beside this repo).
+const CONDI = {736: "bleeding", 737: "burning", 723: "poisoned", 861: "confusion", 19426: "torment"};
 window.axidps = {on(t, f) { (H[t] = H[t] || []).push(f); },
   ready(f) { setTimeout(() => { f({plugin: "darkharasho.combat-text", window: "text", api: 1, permissions: []}); run(); }, 0); },
   events: ["combat", "game", "look"], esc: s => String(s),
+  buffIcon: id => CONDI[id] ? "../axidps/node_modules/gw2-class-icons/conditions/svg/" + CONDI[id] + ".svg" : "",
   settings: {get: () => SETTINGS, set() {}}, window: {show() {}, hide() {}, place() {}}};
 const emit = (t, v) => (H[t] || []).forEach(f => f(v));
 function run() {
   emit("settings", SETTINGS);
   const agents = {1: {kind: "squad", name: "Rin", me: true}, 5: {kind: "npc", name: "Juvenile Bear", master: 1},
     20: {kind: "player", team: 5}, 21: {kind: "player", team: 5}, 2: {kind: "squad", name: "Jo", me: false}};
-  const skills = {9137: "Zealot's Flame", 9104: "Sword of Justice", 29785: "Mantra of Flame", 736: "Bleeding",
-    737: "Burning", 9083: "Shield of Wrath", 9152: "Litany of Wrath", 12345: "Arcing Arrow", 6666: "Maul",
-    9153: "Signet of Resolve", 777: "Lightning Leap", 888: "Hammer Swing"};
+  const skills = {9137: "Strike", 9104: "Zealot's Flame", 9098: "Orb of Wrath", 736: "Bleeding",
+    737: "Burning", 9083: "Receive the Light!", 9124: "Banish", 12345: "Fire Rocket", 6666: "Maul",
+    9093: "Bane Signet", 5491: "Fireball", 12466: "Ricochet"};
   let t = 0, seq = 0;
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const r = (a, b) => Math.round(a + Math.random() * (b - a));
@@ -30,18 +33,18 @@ function run() {
     const e = o => events.push(Object.assign({seq: ++seq, t: t + r(0, 499)}, o));
     for (let i = 0; i < r(2, 4); i++) {
       const crit = Math.random() < 0.35;
-      e({type: "strike", src: 1, dst: pick([20, 21]), skill: pick([9137, 9104, 29785]),
+      e({type: "strike", src: 1, dst: pick([20, 21]), skill: pick([9137, 9104, 9098]),
         value: crit ? r(2400, 5200) : r(700, 2300), result: crit ? "crit" : "normal"});
     }
     if (Math.random() < 0.5) e({type: "condi", src: 1, dst: 20, skill: 737, value: r(300, 900)});
     if (Math.random() < 0.4) e({type: "strike", src: 5, dst: 21, skill: 6666, value: r(600, 1400), result: "normal"});
-    if (Math.random() < 0.6) e({type: "strike", src: pick([20, 21]), dst: 1, skill: pick([12345, 888, 777]),
+    if (Math.random() < 0.6) e({type: "strike", src: pick([20, 21]), dst: 1, skill: pick([12345, 5491, 12466]),
       value: r(400, 2600), result: Math.random() < 0.25 ? "crit" : "normal"});
-    if (Math.random() < 0.2) e({type: "strike", src: 20, dst: 1, skill: 888, value: 0, result: pick(["block", "evade"])});
+    if (Math.random() < 0.2) e({type: "strike", src: 20, dst: 1, skill: 5491, value: 0, result: pick(["block", "evade"])});
     if (Math.random() < 0.4) e({type: "condi", src: 20, dst: 1, skill: 736, value: r(80, 260)});
-    if (Math.random() < 0.4) e({type: "heal", src: 1, dst: 2, skill: 9153, value: r(800, 2200), barrier: 0});
+    if (Math.random() < 0.4) e({type: "heal", src: 1, dst: 2, skill: 9093, value: r(800, 2200), barrier: 0});
     if (Math.random() < 0.3) e({type: "heal", src: 2, dst: 1, skill: 9083, value: r(600, 1600), barrier: r(0, 800)});
-    if (Math.random() < 0.06) e({type: "strike", src: 1, dst: 21, skill: 9152, value: r(3000, 6000), result: "kill"});
+    if (Math.random() < 0.06) e({type: "strike", src: 1, dst: 21, skill: 9124, value: r(3000, 6000), result: "kill"});
     events.sort((a, b) => a.t - b.t);
     t += 500;
     emit("combat", {agents, skills, missed: 0, events});

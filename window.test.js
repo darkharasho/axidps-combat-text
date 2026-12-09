@@ -7,6 +7,8 @@ function node(tag) {
   const n = {tag, className: "", children: [], parent: null, _text: "", _style: {},
     style: null,
     appendChild(c) { c.parent = this; this.children.push(c); return c; },
+    insertBefore(c, ref) { c.parent = this; const i = this.children.indexOf(ref);
+      this.children.splice(i < 0 ? this.children.length : i, 0, c); return c; },
     remove() { if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1); this.parent = null; },
     get textContent() { return this._text + this.children.map(c => c.textContent).join(""); },
     set textContent(v) { this._text = String(v); this.children = []; },
@@ -31,7 +33,8 @@ function load(stored, look = 1, extra = {}) {
   const ctx = {axidps, console, Math, Number, String, JSON, Object, Array, Date: {now: () => now},
     setTimeout, document: {getElementById: () => root, createElement: node, body},
     requestAnimationFrame: f => { frames.push(f); return frames.length; },
-    combatText: require("./sct.js")};
+    combatText: require("./sct.js"), combatIcons: require("./icons.js"),
+    fetch: extra.fetch || (() => new Promise(() => {}))};
   ctx.window = ctx;
   vm.createContext(ctx);
   for (const s of scripts) vm.runInContext(s, ctx);
@@ -43,6 +46,8 @@ function load(stored, look = 1, extra = {}) {
     // Run animation frames up to `ms`.
     run(ms) { while (now < ms) { now += 16; const f = frames; frames = []; f.forEach(fn => fn()); } },
     lines() { return root.children.flatMap(l => l.children.map(c => [l.className, c.className, c.textContent])); },
+    // Each line's parts: an icon as "img:<src>", text as itself.
+    parts() { return root.children.flatMap(l => l.children.map(c => c.children.map(p => p.tag === "img" ? "img:" + p.src : p.textContent))); },
   };
 }
 
@@ -113,4 +118,79 @@ test("an older AxiDPS without combat says so", () => {
   w.start();
   assert.match(w.root.innerHTML, /needs a newer AxiDPS/);
   assert.deepStrictEqual(w.calls, []);
+});
+
+const R = "https://render.guildwars2.com/file/";
+const buffIcon = id => Number(id) === 736 ? "/_sdk/icons/buffs/bleeding.svg" : "";
+// A GW2 API stand-in that knows skill 100's icon; `urls` collects the requests.
+function api(urls) {
+  return url => { urls.push(url); return Promise.resolve({status: 200, ok: true,
+    json: () => Promise.resolve(url.includes("100") ? [{id: 100, name: "Sword Strike", icon: R + "sword.png"}] : [])}); };
+}
+const settle = () => new Promise(r => setImmediate(r));
+
+test("condition ticks show our condition icon beside the number", () => {
+  const w = load({icons: "Conditions"}, 1, {axidps: {buffIcon}});
+  w.start();
+  w.emit("combat", {agents, skills: {736: "Bleeding"}, missed: 0,
+    events: [{seq: 1, t: 1000, type: "condi", src: 1, dst: 20, skill: 736, value: 120}]});
+  w.run(700);
+  assert.deepStrictEqual(w.parts(), [["img:/_sdk/icons/buffs/bleeding.svg", "120", "Bleeding"]]);
+});
+
+test("Conditions leaves strikes without icons and asks the API nothing", async () => {
+  const urls = [];
+  const w = load({icons: "Conditions"}, 1, {axidps: {buffIcon}, fetch: api(urls)});
+  w.start();
+  w.emit("combat", batch([{seq: 1, t: 1000, type: "strike", src: 1, dst: 20, skill: 100, value: 5, result: "normal"}]));
+  w.run(700);
+  await settle();
+  assert.deepStrictEqual(w.parts(), [["5", "Sword Strike"]]);
+  assert.deepStrictEqual(urls, []);
+});
+
+test("skill icons load from the GW2 API and join lines already showing", async () => {
+  const urls = [];
+  const w = load({}, 1, {axidps: {buffIcon}, fetch: api(urls)});
+  w.start();
+  w.emit("combat", batch([
+    {seq: 1, t: 1000, type: "strike", src: 1, dst: 20, skill: 100, value: 5, result: "normal"},
+    {seq: 2, t: 1000, type: "strike", src: 20, dst: 1, skill: 100, value: 7, result: "normal"},
+  ]));
+  w.run(700);                                // spawns, and the lookup waits its 150 ms
+  await new Promise(r => setTimeout(r, 200));
+  await settle();
+  assert.deepStrictEqual(urls, ["https://api.guildwars2.com/v2/skills?ids=100"]);
+  // The icon sits by the number: before it on the right, after it on the left.
+  assert.deepStrictEqual(w.parts().sort(), [
+    ["Sword Strike", "-7", "img:" + R + "sword.png"],
+    ["img:" + R + "sword.png", "5", "Sword Strike"],
+  ]);
+  // Known now, so the next line gets it straight away.
+  w.emit("combat", batch([{seq: 3, t: 2000, type: "strike", src: 1, dst: 20, skill: 100, value: 9, result: "normal"}]));
+  w.run(1400);
+  assert.ok(w.parts().some(p => p[0] === "img:" + R + "sword.png" && p[1] === "9"));
+  assert.strictEqual(urls.length, 1);
+});
+
+test("icons can be turned off", async () => {
+  const urls = [];
+  const w = load({icons: "None"}, 1, {axidps: {buffIcon}, fetch: api(urls)});
+  w.start();
+  w.emit("combat", {agents, skills: {736: "Bleeding", 100: "Sword Strike"}, missed: 0, events: [
+    {seq: 1, t: 1000, type: "condi", src: 1, dst: 20, skill: 736, value: 120},
+    {seq: 2, t: 1000, type: "strike", src: 1, dst: 20, skill: 100, value: 5, result: "normal"}]});
+  w.run(700);
+  await new Promise(r => setTimeout(r, 200));
+  assert.ok(w.parts().every(p => !p.some(x => x.startsWith("img:"))));
+  assert.deepStrictEqual(urls, []);
+});
+
+test("an older AxiDPS without condition icons still shows the text", () => {
+  const w = load({icons: "Conditions"});
+  w.start();
+  w.emit("combat", {agents, skills: {736: "Bleeding"}, missed: 0,
+    events: [{seq: 1, t: 1000, type: "condi", src: 1, dst: 20, skill: 736, value: 120}]});
+  w.run(700);
+  assert.deepStrictEqual(w.parts(), [["120", "Bleeding"]]);
 });

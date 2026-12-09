@@ -106,7 +106,7 @@
       pending.sort((a, b) => a.at - b.at);
     }
 
-    // What changes at `now`: lines to spawn ({id, lane, dir, kind, value, count, name, word, tag})
+    // What changes at `now`: lines to spawn ({id, lane, dir, kind, value, count, name, skill, word, tag})
     // and lines already showing that took in a repeat ({id, value, count}).
     function tick(now) {
       const spawn = [], update = [];
@@ -138,7 +138,7 @@
           L.next = now + o.gapMs;
           L.live.set(line.key, {line, at: now});
           const s = {id: line.id, lane: line.lane, dir: line.dir, kind: line.kind, value: line.value,
-            count: line.count, name: line.name};
+            count: line.count, name: line.name, skill: line.skill};
           if (line.word) s.word = line.word;
           if (line.tag) s.tag = line.tag;
           spawn.push(s);
