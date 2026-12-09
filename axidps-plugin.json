@@ -1,7 +1,7 @@
 {
   "id": "darkharasho.combat-text",
   "name": "Combat Text",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "author": "darkharasho",
   "summary": "Scrolling damage and healing numbers",
   "api": 1,

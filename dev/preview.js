@@ -5,10 +5,16 @@
 const fs = require("fs"), path = require("path");
 const dir = path.join(__dirname, "..");
 
+// The Events page's choices in the store screenshot: damage taken as icons only, Burning left out
+// of damage dealt.
+const EVENTS = {"in-damage": {mode: "all", skills: [], icon: true, name: false},
+  "out-damage": {mode: "hide", skills: [{name: "Burning"}], icon: true, name: true}};
+
 const sdk = `<script>
+const EVENTS = ${JSON.stringify(EVENTS)};
 const H = {};
 const Q = new URLSearchParams(location.search);
-const SETTINGS = {layout: Q.has("above") ? "Above" : "Sides", filters: Q.get("names") === "0" ? Object.fromEntries(["in-damage", "out-damage", "heal-in", "heal-out"].map(c => [c, {name: false}])) : null,
+const SETTINGS = {layout: Q.has("above") ? "Above" : "Sides", filters: Q.has("events") ? EVENTS : Q.get("names") === "0" ? Object.fromEntries(["in-damage", "out-damage", "heal-in", "heal-out"].map(c => [c, {name: false}])) : null,
   size: Number(Q.get("size") || 100), icons: Q.get("icons") || "Skills and conditions"};
 // The condition SVGs AxiDPS ships (from gw2-class-icons in an axidps checkout beside this repo).
 const CONDI = {736: "bleeding", 737: "burning", 723: "poisoned", 861: "confusion", 19426: "torment"};
@@ -16,7 +22,7 @@ window.axidps = {on(t, f) { (H[t] = H[t] || []).push(f); },
   ready(f) { setTimeout(() => { f({plugin: "darkharasho.combat-text", window: "text", api: 1, permissions: []}); run(); }, 0); },
   events: ["combat", "game", "look"], esc: s => String(s),
   buffIcon: id => CONDI[id] ? "../axidps/node_modules/gw2-class-icons/conditions/svg/" + CONDI[id] + ".svg" : "",
-  settings: {get: () => SETTINGS, set() {}}, window: {show() {}, hide() {}, place() {}}};
+  settings: {get: () => SETTINGS, set() {}}, send() {}, window: {show() {}, hide() {}, place() {}}};
 const emit = (t, v) => (H[t] || []).forEach(f => f(v));
 function run() {
   emit("settings", SETTINGS);
@@ -72,3 +78,52 @@ const html = fs.readFileSync(path.join(dir, "window.html"), "utf8")
   .replace(`<div class="who">`, `<body class="stage"><div class="who">`);
 fs.writeFileSync(path.join(__dirname, "preview.html"), html);
 console.log("wrote dev/preview.html");
+
+// The Events page as the hub shows it, with the same choices and a few skills seen lately.
+const FONTS = "../axidps/apps/axidps-overlay/page/fonts/";
+const page = fs.readFileSync(path.join(dir, "filters.html"), "utf8")
+  .replace(`<meta charset="utf-8">`, `<meta charset="utf-8"><base href="../">`)
+  .replace(`<script src="/_sdk/axidps.js"></script>`, `<style>
+  @font-face { font-family: "IBM Plex Sans"; src: url(${FONTS}IBMPlexSans-Regular.ttf); font-weight: 400; }
+  @font-face { font-family: "IBM Plex Sans"; src: url(${FONTS}IBMPlexSans-SemiBold.ttf); font-weight: 600 700; }
+  :root { --bg: #12151b; --raise: #1a1e26; --line: #242a34; --line-hi: #343c49; --text: #e8eaee; --title: #f2f4f7;
+    --dim: #8d96a5; --faint: #646d7a; --accent: #7aa2f7; --accent-soft: rgba(122,162,247,.13);
+    --fs: 12px; --rs: 6px; --bw: 1px; --text-scale: 1; }
+  * { user-select: none; box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: var(--fs)/1.3 "IBM Plex Sans", sans-serif; }
+</style>
+<script>
+const H = {}, EVENTS = ${JSON.stringify(EVENTS)};
+let stored = {filters: EVENTS};
+window.axidps = {on(t, f) { (H[t] = H[t] || []).push(f); },
+  ready(f) { setTimeout(() => { f({plugin: "darkharasho.combat-text", window: "filters"}); run(); }, 0); },
+  send() {}, settings: {get: () => stored, set(o) { stored = o; }}};
+const emit = (t, v) => (H[t] || []).forEach(f => f(v));
+function run() {
+  emit("settings", stored);
+  const skills = {9137: "Strike", 9104: "Zealot's Flame", 9098: "Orb of Wrath", 737: "Burning", 12345: "Fire Rocket",
+    5491: "Fireball", 736: "Bleeding", 9083: "Receive the Light!", 9093: "Bane Signet"};
+  const ev = (type, src, dst, skill) => ({type, src, dst, skill, value: 500, result: "normal", barrier: 0});
+  emit("combat", {agents: {1: {me: true}, 2: {}, 20: {}}, skills, events: [ev("strike", 1, 20, 9137),
+    ev("strike", 1, 20, 9104), ev("condi", 1, 20, 737), ev("strike", 1, 20, 9098), ev("strike", 20, 1, 12345),
+    ev("strike", 20, 1, 5491), ev("condi", 20, 1, 736), ev("heal", 2, 1, 9083), ev("heal", 1, 2, 9093)]});
+}
+</script>`);
+fs.writeFileSync(path.join(__dirname, "events-page.html"), page);
+
+// The store shot: the pop-up following those choices, with the Events page beside it.
+fs.writeFileSync(path.join(__dirname, "events.html"), `<!doctype html>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; background: #0e1418; overflow: hidden; }
+  .game { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+  .hub { position: fixed; right: 32px; top: 120px; height: 470px; width: 430px; background: #12151b;
+    border: 1px solid #343c49; border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.55); overflow: hidden;
+    display: flex; flex-direction: column; font: 12px/1.3 "IBM Plex Sans", sans-serif; }
+  .hub h1 { margin: 0; padding: 12px 16px 10px; font-size: 14px; font-weight: 600; color: #f2f4f7; }
+  .hub iframe { flex: 1; border: 0; padding: 0 16px; width: 100%; box-sizing: border-box; }
+</style>
+<iframe class="game" src="preview.html?events" style="left: -520px; width: calc(100% + 520px)"></iframe>
+<div class="hub"><h1>Combat Text · Events</h1><iframe src="events-page.html"></iframe></div>
+`);
+console.log("wrote dev/events-page.html and dev/events.html");
