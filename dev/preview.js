@@ -91,6 +91,8 @@ const page = fs.readFileSync(path.join(dir, "filters.html"), "utf8")
     --fs: 12px; --rs: 6px; --bw: 1px; --text-scale: 1; }
   * { user-select: none; box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--text); font: var(--fs)/1.3 "IBM Plex Sans", sans-serif; }
+  /* The SDK's own frame rule: a body as wide as its content, until the hub says it is a page. */
+  body { display: inline-block; width: max-content; vertical-align: top; }
 </style>
 <script>
 const H = {}, EVENTS = ${JSON.stringify(EVENTS)};

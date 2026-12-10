@@ -5,7 +5,9 @@
 <style>
   /* On the plugin's page in the hub. Colours, font and radii come from the player's theme. */
   [hidden] { display: none !important; }
-  body { box-sizing: border-box; color: var(--text); padding: 0 0 4px; }
+  /* As wide as the hub page, so lines wrap. The SDK does this too once the hub says the frame is a
+     page, but on AxiDPS 1.5.2 and older that word can come before the body exists and be lost. */
+  body { box-sizing: border-box; color: var(--text); padding: 0 0 4px; display: block; width: auto; }
   button {
     font: inherit; line-height: calc(18px * var(--text-scale, 1)); color: var(--text);
     background: var(--raise); border: var(--bw, 1px) solid var(--line); border-radius: var(--rs);
